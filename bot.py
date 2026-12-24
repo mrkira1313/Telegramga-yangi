@@ -639,7 +639,7 @@ async def add_ch_id(message: Message, state: FSMContext):
     await state.update_data(chat_id=message.text.strip())
     await state.set_state(AddChannelState.title)
     @dp.message(AddChannelState.title)
-async def add_ch_title(message: Message, state: FSMContext):
+ async def add_ch_title(message: Message, state: FSMContext):
     await state.update_data(title=message.text.strip())
     await state.set_state(AddChannelState.link)
     await message.answer("Kanal ssilkasini (havolasini) yuboring (masalan: https://t.me/...):")
