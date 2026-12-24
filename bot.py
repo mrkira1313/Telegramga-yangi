@@ -530,4 +530,4 @@ async def start_add_anime(message: types.Message, state: FSMContext):
     if message.from_user.id not in ADMIN_IDS:
         return
     await state.set_state(BotStates.add_anime_nom)
-    await message.answer("1/7.)
+    await message.answer("1/7.")
