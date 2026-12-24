@@ -530,4 +530,198 @@ async def start_add_anime(message: types.Message, state: FSMContext):
     if message.from_user.id not in ADMIN_IDS:
         return
     await state.set_state(BotStates.add_anime_nom)
-    await message.answer("1/7.")
+    await message.answer("1/7.
+    Anime nomini kiriting:", reply_markup=cancel_kb())
+
+@dp.message(BotStates.add_anime_nom)
+async def aa_nom(message: types.Message, state: FSMContext):
+    await state.update_data(nom=message.text)
+    await state.set_state(BotStates.add_anime_rasm)
+    await message.answer("2/7. Anime poster (rasm) yuboring:")
+
+@dp.message(BotStates.add_anime_rasm, F.photo)
+async def aa_rasm(message: types.Message, state: FSMContext):
+    await state.update_data(rams=message.photo[-1].file_id)
+    await state.set_state(BotStates.add_anime_qismi)
+    await message.answer("3/7. Umumiy qismlar sonini kiriting (masalan: 12):")
+
+@dp.message(BotStates.add_anime_qismi)
+async def aa_qismi(message: types.Message, state: FSMContext):
+    await state.update_data(qismi=message.text)
+    await state.set_state(BotStates.add_anime_davlat)
+    await message.answer("4/7. Davlatini kiriting (masalan: Yaponiya):")
+
+@dp.message(BotStates.add_anime_davlat)
+async def aa_davlat(message: types.Message, state: FSMContext):
+    await state.update_data(davlat=message.text)
+    await state.set_state(BotStates.add_anime_tili)
+    await message.answer("5/7. Tilini kiriting (masalan: O'zbekcha):")
+
+@dp.message(BotStates.add_anime_tili)
+async def aa_tili(message: types.Message, state: FSMContext):
+    await state.update_data(tili=message.text)
+    await state.set_state(BotStates.add_anime_yili)
+    await message.answer("6/7. Chiqqan yilini kiriting (masalan: 2026):")
+
+@dp.message(BotStates.add_anime_yili)
+async def aa_yili(message: types.Message, state: FSMContext):
+    await state.update_data(yili=message.text)
+    await state.set_state(BotStates.add_anime_janri)
+    await message.answer("7/7. Janrini kiriting (masalan: Jangari, Fantastika):")
+
+@dp.message(BotStates.add_anime_janri)
+async def aa_janri(message: types.Message, state: FSMContext):
+    data = await state.get_data()
+    anime_id = db.add_anime(
+        data["nom"], data["rams"], data["qismi"],
+        data["davlat"], data["tili"], data["yili"], message.text
+    )
+    await state.clear()
+    await message.answer(
+        f"✅ <b>Anime muvaffaqiyatli qo'shildi!</b>\n🆔 Kodi (artikul): <code>{anime_id}</code>",
+        parse_mode="HTML",
+        reply_markup=admin_menu()
+    )
+
+
+# 2) Qism (video) qo'shish
+@dp.message(F.text == "🎬 Qism qo'shish")
+async def start_add_ep(message: types.Message, state: FSMContext):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    await state.set_state(BotStates.add_ep_id)
+    await message.answer("Qism qo'shiladigan anime <b>kodini (ID)</b> yuboring:", parse_mode="HTML", reply_markup=cancel_kb())
+
+@dp.message(BotStates.add_ep_id)
+async def ae_id(message: types.Message, state: FSMContext):
+    if not message.text.isdigit():
+        return await message.answer("❗️ Iltimos, faqat raqam kiriting.")
+    await state.update_data(anime_id=int(message.text))
+    await state.set_state(BotStates.add_ep_qism)
+    await message.answer("Qism raqamini kiriting (masalan: 1):")
+
+@dp.message(BotStates.add_ep_qism)
+async def ae_qism(message: types.Message, state: FSMContext):
+    await state.update_data(qism=message.text)
+    await state.set_state(BotStates.add_ep_video)
+    await message.answer("Endi shu qismning <b>videosini</b> yuboring:", parse_mode="HTML")
+
+@dp.message(BotStates.add_ep_video, F.video)
+async def ae_video(message: types.Message, state: FSMContext):
+    data = await state.get_data()
+    db.add_episode(data["anime_id"], message.video.file_id, data["qism"])
+    await state.clear()
+    await message.answer(
+        f"✅ Anime ID: <code>{data['anime_id']}</code> ga {data['qism']}-qism qo'shildi!",
+        parse_mode="HTML",
+        reply_markup=admin_menu()
+    )
+    # 3) Kanal qo'shish va o'chirish
+@dp.message(F.text == "📢 Kanal qo'shish")
+async def start_add_ch(message: types.Message, state: FSMContext):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    await state.set_state(BotStates.add_channel_id)
+    await message.answer("Kanal ID sini kiriting (masalan: <code>-1001234567890</code>):", parse_mode="HTML", reply_markup=cancel_kb())
+
+@dp.message(BotStates.add_channel_id)
+async def ac_id(message: types.Message, state: FSMContext):
+    await state.update_data(ch_id=message.text.strip())
+    await state.set_state(BotStates.add_channel_type)
+    await message.answer("Kanal turini yozing: <code>public</code> (oddiy) yoki <code>request</code> (zayavkali):", parse_mode="HTML")
+
+@dp.message(BotStates.add_channel_type)
+async def ac_type(message: types.Message, state: FSMContext):
+    await state.update_data(ch_type=message.text.strip().lower())
+    await state.set_state(BotStates.add_channel_link)
+    await message.answer("Kanal havolasini yuboring (https://t.me/...):")
+
+@dp.message(BotStates.add_channel_link)
+async def ac_link(message: types.Message, state: FSMContext):
+    data = await state.get_data()
+    db.add_channel(data["ch_id"], data["ch_type"], message.text.strip())
+    await state.clear()
+    await message.answer("✅ Kanal muvaffaqiyatli qo'shildi!", reply_markup=admin_menu())
+
+
+@dp.message(F.text == "🗑 Kanallar ro'yxati")
+async def list_channels(message: types.Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    channels = db.get_channels()
+    if not channels:
+        return await message.answer("📭 Hozircha kanallar yo'q.")
+    kb = [[InlineKeyboardButton(text=f"🗑 {ch['channelId']} ({ch['channelType']})", callback_data=f"del_ch:{ch['id']}")] for ch in channels]
+    await message.answer("O'chirish uchun kanalni bosing:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
+
+
+@dp.callback_query(F.data.startswith("del_ch:"))
+async def cb_del_ch(call: types.CallbackQuery):
+    if call.from_user.id not in ADMIN_IDS:
+        return
+    db.delete_channel(int(call.data.split(":")[1]))
+    await call.answer("Kanal o'chirildi! 🗑", show_alert=True)
+    await call.message.delete()
+
+
+# 4) Rassilka (Ommaviy xabar)
+@dp.message(F.text == "📨 Rassilka")
+async def start_broadcast(message: types.Message, state: FSMContext):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    await state.set_state(BotStates.broadcast)
+    await message.answer("Barcha foydalanuvchilarga yuboriladigan xabarni (matn/rasm/video) yuboring:", reply_markup=cancel_kb())
+
+@dp.message(BotStates.broadcast)
+async def process_broadcast(message: types.Message, state: FSMContext):
+    await state.clear()
+    users = db.get_all_users()
+    sent, failed = 0, 0
+    status_msg = await message.answer(f"⏳ Yuborilmoqda... (0 / {len(users)})")
+    for uid in users:
+        try:
+            await message.copy_to(chat_id=int(uid))
+            sent += 1
+        except (TelegramForbiddenError, TelegramBadRequest, Exception):
+            failed += 1
+        await asyncio.sleep(0.05)
+    await status_msg.edit_text(f"✅ <b>Rassilka yakunlandi!</b>\n\n📬 Yuborildi: {sent}\n❌ Yetib bormadi: {failed}", parse_mode="HTML")
+    await message.answer("Admin panel:", reply_markup=admin_menu())
+
+
+# 5) Ban / Unban
+@dp.message(F.text == "🚫 Ban / Unban")
+async def start_ban(message: types.Message, state: FSMContext):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    await state.set_state(BotStates.ban_user)
+    await message.answer("Foydalanuvchi ID si va holatini yuboring.\nNamuna: <code>123456789 ban</code> yoki <code>123456789 unban</code>", parse_mode="HTML", reply_markup=cancel_kb())
+
+@dp.message(BotStates.ban_user)
+async def process_ban(message: types.Message, state: FSMContext):
+    parts = message.text.split()
+    await state.clear()
+    if len(parts) != 2 or parts[1] not in ("ban", "unban"):
+        return await message.answer("❗️ Noto'g'ri format! Namuna: <code>123456789 ban</code>", parse_mode="HTML", reply_markup=admin_menu())
+    db.set_ban(parts[0], parts[1])
+    await message.answer(f"✅ Foydalanuvchi <code>{parts[0]}</code> holati: <b>{parts[1]}</b>", parse_mode="HTML", reply_markup=admin_menu())
+
+
+# --- KOD (ARTIKUL) BO'YICHA TO'G'RIDAN-TO'G'RI QIDIRUV ---
+@dp.message(F.text.regexp(r"^\d+$"))
+async def search_by_code(message: types.Message):
+    if db.is_banned(message.from_user.id):
+        return
+    is_sub, markup = await check_subs(message.from_user.id)
+    if not is_sub:
+        return await message.answer("❗️ Avval kanallarga obuna bo'ling:", reply_markup=markup)
+    await send_anime_card(message, int(message.text.strip()))
+
+
+async def main():
+    print("🚀 Anime bot ishga tushdi...")
+    await dp.start_polling(bot)
+
+
+if name == "main":
+    asyncio.run(main())
