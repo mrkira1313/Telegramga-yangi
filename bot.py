@@ -63,6 +63,9 @@ class AdBuilder(StatesGroup):
     btn_text = State()
     btn_url = State()
 
+class DeleteContent(StatesGroup):
+    code = State()
+
 class UserStates(StatesGroup):
     waiting_receipt = State()
     waiting_request = State()
@@ -118,13 +121,14 @@ def admin_panel_kb() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🎬 Yangi kino", callback_data="adm_add_movie"),
          InlineKeyboardButton(text="📺 Yangi serial", callback_data="adm_add_series")],
         [InlineKeyboardButton(text="➕ Qism qo'shish", callback_data="adm_add_ep"),
-         InlineKeyboardButton(text="📢 Yangi kanal", callback_data="adm_add_channel")],
-        [InlineKeyboardButton(text="📋 Kanallar", callback_data="adm_channels"),
-         InlineKeyboardButton(text="📣 Reklama", callback_data="adm_ad")],
-        [InlineKeyboardButton(text="📊 Statistika", callback_data="adm_stats"),
-         InlineKeyboardButton(text="👑 Adminlar", callback_data="adm_admins")],
-        [InlineKeyboardButton(text="💾 Backup olish", callback_data="adm_backup"),
-         InlineKeyboardButton(text="🏠 Bosh menyu", callback_data="back_home")],
+         InlineKeyboardButton(text="🗑 Kino/Serial o'chirish", callback_data="adm_del_content")],
+        [InlineKeyboardButton(text="📢 Yangi kanal", callback_data="adm_add_channel"),
+         InlineKeyboardButton(text="📋 Kanallar", callback_data="adm_channels")],
+        [InlineKeyboardButton(text="📣 Reklama", callback_data="adm_ad"),
+         InlineKeyboardButton(text="📊 Statistika", callback_data="adm_stats")],
+        [InlineKeyboardButton(text="👑 Adminlar", callback_data="adm_admins"),
+         InlineKeyboardButton(text="💾 Backup olish", callback_data="adm_backup")],
+        [InlineKeyboardButton(text="🏠 Bosh menyu", callback_data="back_home")],
     ])
 
 
@@ -872,6 +876,31 @@ async def adm_del_adm(call: CallbackQuery):
     await db.remove_admin(int(call.data.split(":")[1]))
     await call.answer("Admin o‘chirildi!")
     await adm_admins(call)
+
+
+@dp.callback_query(F.data == "adm_del_content")
+async def adm_del_content_start(call: CallbackQuery, state: FSMContext):
+    await state.set_state(DeleteContent.code)
+    await call.message.answer(
+        "🗑 O‘chirmoqchi bo‘lgan kino yoki serialning <b>kodini</b> yozing (masalan: <code>2</code>):",
+        reply_markup=cancel_kb()
+    )
+    await call.answer()
+
+
+@dp.message(DeleteContent.code, F.text)
+async def adm_del_content_confirm(msg: Message, state: FSMContext):
+    if not msg.text.isdigit():
+        await msg.answer("Faqat raqam (kod) kiriting!")
+        return
+    code = int(msg.text)
+    ok = await db.delete_content(code)
+    await state.clear()
+    if ok:
+        await msg.answer(f"✅ <b>{code}</b> kodli kino/serial (va barcha qismlari) o‘chirildi!", reply_markup=ReplyKeyboardRemove())
+    else:
+        await msg.answer(f"❌ <b>{code}</b> kodli kino yoki serial topilmadi.", reply_markup=ReplyKeyboardRemove())
+    await msg.answer("🛠 <b>Admin panel</b>", reply_markup=admin_panel_kb())
 
 
 @dp.callback_query(F.data == "adm_backup")
